@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mining Trade & Investing</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --bg:#0b0f1a; --card:#111827; --line:#1f2937; --text:#e5e7eb;
+  --gold:#f59e0b; --green:#22c55e; --red:#ef4444; --muted:#9ca3af;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text);}
+.wrap{display:flex;max-width:1200px;margin:30px auto;padding:0;}
+.sidebar{width:220px;background:#111827;border-right:1px solid var(--line);padding:20px;display:flex;flex-direction:column;}
+.sidebar h2{margin-top:0;color:var(--gold);}
+.sidebar button{margin:10px 0;padding:12px;border:none;border-radius:12px;background:var(--line);color:var(--text);cursor:pointer;text-align:left;font-weight:700;}
+.sidebar button.active{background:var(--gold);color:#1f2937;}
+.main{flex:1;padding:20px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.5);margin-bottom:20px;}
+input{width:100%;padding:14px;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:#0b1220;color:var(--text);}
+button.action{padding:14px 16px;border-radius:12px;border:none;background:var(--gold);color:#1f2937;font-weight:800;cursor:pointer;margin-top:16px;width:100%;}
+.balance{font-size:36px;font-weight:900;color:var(--green);}
+#notifications{height:120px;overflow-y:auto;margin-top:16px;border:1px solid var(--line);padding:12px;border-radius:12px;background:#0d1224;font-size:14px;}
+.notification-item{margin-bottom:6px;}
+.notification-item.deposit{color:var(--green);}
+.notification-item.withdraw{color:var(--red);}
+.hidden{display:none;}
+.logo{width:50px;height:50px;display:grid;place-items:center;font-size:24px;font-weight:900;background:radial-gradient(circle at 30% 30%,#fde68a,#f59e0b);color:#1f2937;border-radius:12px;animation:spin 5s linear infinite;margin-bottom:20px;}
+@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">₿</div>
+    <h2>Mining Trade & Investing</h2>
+    <button class="active" onclick="showTab('dashboard')">Dashboard</button>
+    <button onclick="showTab('deposit')">Deposit</button>
+    <button onclick="showTab('withdraw')">Withdraw</button>
+    <button onclick="showTab('profile')">Profile</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+    <!-- LOGIN -->
+    <div id="loginContainer">
+      <div class="card">
+        <h2>Login</h2>
+        <input id="loginEmail" placeholder="Email or Phone">
+        <input id="loginPassword" type="password" placeholder="Password">
+        <button class="action" id="loginBtn">Login</button>
+      </div>
+      <div class="card">
+        <h2>Create Account</h2>
+        <input id="regName" placeholder="Full Name">
+        <input id="regAddress" placeholder="Address">
+        <input id="regPostal" placeholder="Postal Code">
+        <input id="regEmail" placeholder="Email or Phone">
+        <input id="regPassword" type="password" placeholder="Password">
+        <button class="action" id="registerBtn">Register</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD TABS -->
+    <div id="dashboardTabs" class="hidden">
+      <!-- Dashboard Overview -->
+      <div id="dashboard" class="tabContent">
+        <div class="card">
+          <h2>Welcome, <span id="userName"></span></h2>
+          <h3>Available Balance</h3>
+          <div class="balance" id="balance">$19,000.00</div>
+        </div>
+        <div class="card">
+          <canvas id="balanceChart"></canvas>
+        </div>
+        <div class="card">
+          <h3>Recent Withdrawals</h3>
+          <table>
+            <thead><tr><th>User</th><th>Amount</th><th>Status</th></tr></thead>
+            <tbody id="withdrawTable"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Live Notifications</h3>
+          <div id="notifications"></div>
+        </div>
+      </div>
+
+      <!-- Deposit Tab -->
+      <div id="deposit" class="tabContent hidden">
+        <div class="card">
+          <h2>Deposit Funds</h2>
+          <input type="number" id="depositAmount" placeholder="Enter amount">
+          <button class="action" onclick="doDeposit()">Deposit</button>
+        </div>
+      </div>
+
+      <!-- Withdraw Tab -->
+      <div id="withdraw" class="tabContent hidden">
+        <div class="card">
+          <h2>Withdraw Funds</h2>
+          <input type="number" id="withdrawAmount" placeholder="Enter amount">
+          <button class="action" onclick="doWithdraw()">Withdraw</button>
+        </div>
+      </div>
+
+      <!-- Profile Tab -->
+      <div id="profile" class="tabContent hidden">
+        <div class="card">
+          <h2>Profile</h2>
+          <p><b>Name:</b> <span id="dName"></span></p>
+          <p><b>Address:</b> <span id="dAddress"></span></p>
+          <p><b>Postal:</b> <span id="dPostal"></span></p>
+          <p><b>Email/Phone:</b> <span id="dEmail"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// USERS
+const USERS_KEY='mti_users';
+const LOGGED_EMAIL='mti_logged_email';
+let withdrawals=['Alex M.','Sarah K.','Daniel R.','Emma T.','Michael B.'];
+const demoNames=['John D.','Anna K.','Mike L.','Sophia W.'];
+
+// Tabs
+function showTab(tab){
+  document.querySelectorAll('.tabContent').forEach(t=>t.classList.add('hidden'));
+  document.getElementById(tab).classList.remove('hidden');
+  document.querySelectorAll('.sidebar button').forEach(btn=>btn.classList.remove('active'));
+  document.querySelector(`.sidebar button[onclick="showTab('${tab}')"]`).classList.add('active');
+}
+
+// REGISTER
+document.getElementById('registerBtn').addEventListener('click',()=>{
+  const name=regName.value.trim(),address=regAddress.value.trim(),postal=regPostal.value.trim(),
+        email=regEmail.value.trim(),pass=regPassword.value.trim();
+  if(!name||!address||!postal||!email||!pass){alert('Fill all fields');return;}
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  if(users[email]){alert('Email already registered');return;}
+  users[email]={name,address,postal,email,password:pass,balance:19000};
+  localStorage.setItem(USERS_KEY,JSON.stringify(users));
+  alert('Account created! Please login.');
+});
+
+// LOGIN
+document.getElementById('loginBtn').addEventListener('click',()=>{
+  const email=loginEmail.value.trim(),pass=loginPassword.value.trim();
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  if(!users[email]||users[email].password!==pass){alert('Invalid credentials');return;}
+  localStorage.setItem(LOGGED_EMAIL,email);
+  loadDashboard();
+});
+
+// LOAD DASHBOARD
+function loadDashboard(){
+  const email=localStorage.getItem(LOGGED_EMAIL);
+  if(!email)return;
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  const user=users[email];
+  if(!user)return;
+  document.getElementById('loginContainer').classList.add('hidden');
+  document.getElementById('dashboardTabs').classList.remove('hidden');
+  document.getElementById('userName').innerText=user.name;
+  document.getElementById('dName').innerText=user.name;
+  document.getElementById('dAddress').innerText=user.address;
+  document.getElementById('dPostal').innerText=user.postal;
+  document.getElementById('dEmail').innerText=user.email;
+  updateBalance();
+  renderWithdrawals();
+  showTab('dashboard');
+  startNotifications();
+  renderChart();
+}
+
+// BALANCE
+function updateBalance(){
+  const email=localStorage.getItem(LOGGED_EMAIL);
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  const user=users[email];
+  document.getElementById('balance').innerText='$'+user.balance.toFixed(2);
+}
+
+// DEPOSIT
+function doDeposit(){
+  const amt=parseFloat(document.getElementById('depositAmount').value);
+  if(isNaN(amt)||amt<=0){alert('Enter valid amount');return;}
+  const email=localStorage.getItem(LOGGED_EMAIL);
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  users[email].balance+=amt;
+  localStorage.setItem(USERS_KEY,JSON.stringify(users));
+  addNotification(users[email].name+' deposited $'+amt.toFixed(2),'deposit');
+  updateBalance();
+}
+
+// WITHDRAW
+function doWithdraw(){
+  const amt=parseFloat(document.getElementById('withdrawAmount').value);
+  const email=localStorage.getItem(LOGGED_EMAIL);
+  let users=JSON.parse(localStorage.getItem(USERS_KEY)||'{}');
+  let user=users[email];
+  if(isNaN(amt)||amt<=0){alert('Enter valid amount');return;}
+  if(amt>user.balance){alert('Insufficient balance');return;}
+  user.balance-=amt;
+  withdrawals.unshift(user.name);
+  localStorage.setItem(USERS_KEY,JSON.stringify(users));
+  addNotification(user.name+' withdrew $'+amt.toFixed(2),'withdraw');
+  updateBalance();
+  renderWithdrawals();
+}
+
+// RECENT WITHDRAWALS
+function renderWithdrawals(){
+  const table=document.getElementById('withdrawTable');
+  table.innerHTML='';
+  withdrawals.forEach(n=>{
+    const amt=(Math.random()*1500+200).toFixed(2);
+    table.innerHTML+=`<tr><td>${n}</td><td>$${amt}</td><td>Completed</td></tr>`;
+  });
+}
+
+// NOTIFICATIONS
+function addNotification(text,type){
+  const container=document.getElementById('notifications');
+  const div=document.createElement('div');
+  div.className='notification-item '+type;
+  div.innerText=text;
+  container.prepend(div);
+  if(container.childElementCount>10)container.removeChild(container.lastChild);
+}
+function startNotifications(){
+  setInterval(()=>{
+    const name=demoNames[Math.floor(Math.random()*demoNames.length)];
+    const amt=(Math.random()*2000+100).toFixed(2);
+    const type=Math.random()<0.5?'deposit':'withdraw';
+    addNotification(name+' '+(type==='deposit'?'deposited':'withdrew')+' $'+amt,type);
+  },5000);
+}
+
+// LOGOUT
+function logout(){
+  localStorage.removeItem(LOGGED_EMAIL);
+  location.reload();
+}
+
+// BALANCE CHART
+let chart;
+function renderChart(){
+  const ctx=document.getElementById('balanceChart').getContext('2d');
+  const data={labels:['Jan','Feb','Mar','Apr','May','Jun'],datasets:[{label:'Balance',data:[19000,19150,19200,19300,19250,19400],fill:true,backgroundColor:'rgba(245,158,11,0.2)',borderColor:'#f59e0b',tension:0.4}]};
+  chart=new Chart(ctx,{type:'line',data:data,options:{responsive:true,plugins:{legend:{display:false}}}});
+}
+
+// AUTO LOGIN
+if(localStorage.getItem(LOGGED_EMAIL)) loadDashboard();
+</script>
+</body>
+</html>
